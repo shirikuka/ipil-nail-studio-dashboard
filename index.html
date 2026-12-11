@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ipil Nail Studio &amp; Supply Operations Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #fdf8f9;
+      color: #1f2937;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background: #ffffff;
+      padding: 18px 20px;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
+      margin-bottom: 20px;
+      border-left: 5px solid #be185d;
+    }
+    h1 { font-size: 1.38rem; margin: 0; color: #831843; }
+    .subtitle { font-size: 0.9rem; color: #4b5563; margin: 4px 0 0; }
+    select {
+      padding: 8px 12px;
+      font-size: 0.95rem;
+      border-radius: 6px;
+      border: 1px solid #f9a8d4;
+      background: #fff;
+      color: #1f2937;
+    }
+    #error {
+      display: none;
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
+    }
+    canvas { max-height: 315px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Ipil Nail Studio &amp; Supply Operations Dashboard</h1>
+      <p class="subtitle">Ipil, Zamboanga Sibugay (7.78°N, 122.59°E) — Appointment Weather &amp; Supply Import Tracker</p>
+    </div>
+    <div>
+      <label for="currency"><strong>Supplier Import Currency:</strong> </label>
+      <select id="currency">
+        <option value="CNY,Chinese Yuan (CNY → PHP)">Chinese Yuan (CNY → PHP)</option>
+        <option value="KRW,South Korean Won (KRW → PHP)">South Korean Won (KRW → PHP)</option>
+        <option value="USD,US Dollar (USD → PHP)">US Dollar (USD → PHP)</option>
+        <option value="JPY,Japanese Yen (JPY → PHP)">Japanese Yen (JPY → PHP)</option>
+      </select>
+    </div>
+  </header>
+
+  <p id="error" role="alert"></p>
+
+  <div class="card">
+    <canvas id="studioWeatherChart"></canvas>
+  </div>
+
+  <div class="card">
+    <canvas id="uvChart"></canvas>
+  </div>
+
+  <div class="card">
+    <canvas id="supplyRateChart"></canvas>
+  </div>
+
+  <script>
+    let studioWeatherChart, uvChart, supplyRateChart;
+
+    const IPIL_LAT = 7.78;
+    const IPIL_LON = 122.59;
+
+    function getThirtyDaysAgoISO() {
+      const past = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      return past.toISOString().slice(0, 10);
+    }
+
+    function showError(message) {
+      const box = document.getElementById("error");
+      if (message) {
+        box.textContent = message;
+        box.style.display = "block";
+      } else {
+        box.textContent = "";
+        box.style.display = "none";
+      }
+    }
+
+    function getJSON(url) {
+      return fetch(url).then(response => {
+        if (!response.ok) {
+          throw new Error(`${url.split("/")[2]} returned HTTP ${response.status}`);
+        }
+        return response.json();
+      });
+    }
+
+    function drawIpilWeatherCharts(wx) {
+      const labels = wx.hourly.time.map(ts => ts.replace("T", " "));
+
+      if (studioWeatherChart) studioWeatherChart.destroy();
+      studioWeatherChart = new Chart(document.getElementById("studioWeatherChart"), {
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              type: "line",
+              label: "Relative Humidity (%) — Nail Prep Dehydration Alert",
+              data: wx.hourly.relative_humidity_2m,
+              borderColor: "#be185d",
+              backgroundColor: "rgba(190, 24, 93, 0.12)",
+              borderWidth: 2,
+              pointRadius: 0,
+              yAxisID: "y"
+            },
+            {
+              type: "bar",
+              label: "Precipitation (mm) — Home-Service Travel Risk",
+              data: wx.hourly.precipitation,
+              backgroundColor: "#0284c7",
+              yAxisID: "y1"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            title: {
+              display: true,
+              text: "Ipil 7-Day Hourly Humidity & Rainfall (Studio vs. Home-Service Planner)"
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "Date & Time (Asia/Manila)" },
+              ticks: { maxTicksLimit: 14 }
+            },
+            y: {
+              position: "left",
+              min: 0,
+              max: 100,
+              title: { display: true, text: "Relative Humidity (%)" }
+            },
+            y1: {
+              position: "right",
+              beginAtZero: true,
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: "Precipitation (mm)" }
+            }
+          }
+        }
+      });
+
+      if (uvChart) uvChart.destroy();
+      uvChart = new Chart(document.getElementById("uvChart"), {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "UV Index (Ipil Daytime Sun Exposure)",
+              data: wx.hourly.uv_index,
+              borderColor: "#d97706",
+              backgroundColor: "rgba(217, 119, 6, 0.14)",
+              fill: true,
+              borderWidth: 2,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            title: {
+              display: true,
+              text: "Ipil 7-Day Hourly UV Index Forecast (Client Hand-Care & Sun Protection)"
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "Date & Time (Asia/Manila)" },
+              ticks: { maxTicksLimit: 14 }
+            },
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: "UV Index (index)" }
+            }
+          }
+        }
+      });
+    }
+
+    function drawSupplyRateChart(fxData, currencyCode, currencyLabel) {
+      const dates = Object.keys(fxData.rates).sort();
+      const phpValues = dates.map(day => fxData.rates[day].PHP);
+
+      if (supplyRateChart) supplyRateChart.destroy();
+      supplyRateChart = new Chart(document.getElementById("supplyRateChart"), {
+        type: "line",
+        data: {
+          labels: dates,
+          datasets: [
+            {
+              label: `1 ${currencyCode} to PHP (₱)`,
+              data: phpValues,
+              borderColor: "#059669",
+              backgroundColor: "rgba(5, 150, 105, 0.12)",
+              fill: true,
+              borderWidth: 2,
+              tension: 0.2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            title: {
+              display: true,
+              text: `30-Day Nail Supply Import Exchange Rate — ${currencyLabel}`
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "Trading Date (YYYY-MM-DD)" }
+            },
+            y: {
+              beginAtZero: false,
+              title: { display: true, text: `Philippine Pesos (₱ per 1 ${currencyCode})` }
+            }
+          }
+        }
+      });
+    }
+
+    function loadDashboard(selection) {
+      const [currencyCode, currencyLabel] = selection.split(",");
+      showError("");
+
+      const startDate = getThirtyDaysAgoISO();
+      const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${IPIL_LAT}&longitude=${IPIL_LON}&hourly=relative_humidity_2m,precipitation,uv_index&timezone=Asia/Manila`;
+      const fxUrl = `https://api.frankfurter.dev/v1/${startDate}..?base=${currencyCode}&symbols=PHP`;
+
+      Promise.all([getJSON(weatherUrl), getJSON(fxUrl)])
+        .then(([weatherData, fxData]) => {
+          drawIpilWeatherCharts(weatherData);
+          drawSupplyRateChart(fxData, currencyCode, currencyLabel);
+        })
+        .catch(err => {
+          showError("Could not load nail studio operations data: " + err.message);
+        });
+    }
+
+    const currencySelect = document.getElementById("currency");
+    currencySelect.addEventListener("change", e => loadDashboard(e.target.value));
+    loadDashboard(currencySelect.value);
+  </script>
+</body>
+</html>
