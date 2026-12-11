@@ -1,6 +1,6 @@
 # Ipil Nail Studio & Supply Operations Log
 
-**Live App:** https://YOUR-APP-NAME.vercel.app
+**Live App:** https://ipil-nail-studio-dashboard.vercel.app/
 
 ## Question Answered
 How do Ipil's 7-day humidity, rainfall, and UV index affect studio vs. home-service scheduling, and how have nail-supply import exchange rates (CNY, KRW, USD, JPY to PHP) moved over the past 30 days?
